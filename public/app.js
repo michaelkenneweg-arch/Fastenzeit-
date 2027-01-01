@@ -16,6 +16,16 @@ function render(){renderTimer();renderToday();renderSchedule();renderStats();ren
 $('start-btn').onclick=()=>{let v=$('start').value,t=new Date(v).getTime();if(!v||!Number.isFinite(t)||t>Date.now()){say('Please enter a valid last meal time in the past.');return}if(data.start&&Math.abs(data.start-t)>60000&&!confirm('Replace your active fast start? Unsaved time will be lost.'))return;data.start=t;data.goal=plan(t).hours;persist();renderTimer();say(`Fast in progress · Today's goal: ${formatHours(data.goal)}.`)};
 $('end-btn').onclick=()=>{if(!data.start)return;let now=Date.now();if(now<data.start)return;data.history.push({id:`${now}-${Math.random().toString(36).slice(2,8)}`,start:data.start,end:now,goal:data.goal});data.start=null;persist();render();say('Fast completed. Actual duration saved.')};$('save-schedule').onclick=()=>{persist();renderToday();say('Weekly schedule saved.');$('save-schedule').textContent='✓ Saved';setTimeout(()=>$('save-schedule').textContent='Save Weekly Schedule',1800)};document.querySelectorAll('.tab').forEach(b=>b.onclick=()=>{period=b.dataset.period;document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('active',t===b));renderStats()});
 function download(name,content,type){let blob=new Blob([content],{type}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),4000)}function escapeCsv(x){return '"'+String(x).replaceAll('"','""')+'"'}$('export').onclick=()=>{let rows=[['Start','End','Actual hours','Target hours','Difference (hours)'],...data.history.map(e=>[new Date(e.start).toISOString(),new Date(e.end).toISOString(),hoursOf(e).toFixed(2),targetOf(e).toFixed(2),(hoursOf(e)-targetOf(e)).toFixed(2)])];download('FastenZeit-History.csv','\ufeff'+rows.map(r=>r.map(escapeCsv).join(';')).join('\r\n'),'text/csv;charset=utf-8')};
+// Four-view navigation, without changing existing data keys or push registrations.
+function showView(view){
+ if(!['home','log','stats','settings'].includes(view))view='home';
+ document.querySelectorAll('[data-view-panel]').forEach(panel=>{const active=panel.dataset.viewPanel===view;panel.hidden=!active;panel.classList.toggle('active',active)});
+ document.querySelectorAll('.nav-item').forEach(button=>{const active=button.dataset.view===view;button.classList.toggle('active',active);if(active)button.setAttribute('aria-current','page');else button.removeAttribute('aria-current')});
+ window.scrollTo(0,0);
+ if(view==='home')renderTimer();if(view==='stats'){renderStats();renderHistory()}
+}
+document.querySelectorAll('.nav-item').forEach(b=>b.addEventListener('click',()=>showView(b.dataset.view)));
+$('go-log').addEventListener('click',()=>showView('log'));
 // Push notifications: only the anonymous endpoint and reminder times are sent to the server.
 const PUSH_KEY='fastenzeit-push-installation-v1',PUSH_ENABLED='fastenzeit-push-enabled';
 let pushDeviceId=localStorage.getItem(PUSH_KEY);
